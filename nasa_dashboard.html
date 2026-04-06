@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>NASA Space Dashboard</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      background-color: #0b0f1a;
+      color: white;
+      text-align: center;
+    }
+    h1 { margin-top: 20px; }
+
+    .tab-buttons button {
+      margin: 10px;
+      padding: 10px 20px;
+      cursor: pointer;
+    }
+
+    .tab { display: none; margin-top: 20px; }
+    .tab.active { display: block; }
+
+    img {
+      max-width: 80%;
+      border-radius: 10px;
+      margin: 20px 0;
+    }
+
+    ul { list-style: none; padding: 0; }
+
+    li {
+      border: 1px solid white;
+      margin: 10px;
+      padding: 10px;
+      border-radius: 10px;
+    }
+
+    .hazard {
+      color: red;
+      border-color: red;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>🚀 NASA Space Dashboard</h1>
+
+  <div class="tab-buttons">
+    <button onclick="showTab('apod')">🌌 우주사진</button>
+    <button onclick="showTab('asteroids')">☄️ 소행성</button>
+  </div>
+
+  <div id="apod" class="tab active">
+    <h2>오늘의 우주사진</h2>
+
+    <input type="date" id="dateInput">
+    <button onclick="getAPOD()">불러오기</button>
+
+    <h3 id="apodTitle"></h3>
+    <p id="apodDate"></p>
+
+    <img id="apodImage">
+    <p id="apodDesc"></p>
+
+    <a id="hdBtn" target="_blank">
+      <button>HD 원본 보기</button>
+    </a>
+  </div>
+
+  <div id="asteroids" class="tab">
+    <h2>오늘 지구 근접 소행성</h2>
+    <ul id="asteroidList"></ul>
+  </div>
+
+  <script>
+    const API_KEY = "YOUR_API_KEY";
+
+    function showTab(tabName) {
+      document.querySelectorAll(".tab").forEach(tab => {
+        tab.classList.remove("active");
+      });
+      document.getElementById(tabName).classList.add("active");
+    }
+
+    function getAPOD() {
+      const date = document.getElementById("dateInput").value;
+      const url = `https://api.nasa.gov/planetary/apod?api_key=${API_KEY}&date=${date}`;
+
+      fetch(url)
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById("apodTitle").textContent = data.title;
+          document.getElementById("apodDate").textContent = data.date;
+          document.getElementById("apodImage").src = data.url;
+          document.getElementById("apodDesc").textContent = data.explanation;
+          document.getElementById("hdBtn").href = data.hdurl || data.url;
+        });
+    }
+
+    function getAsteroids() {
+      const today = new Date().toISOString().split("T")[0];
+      const url = `https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&api_key=${API_KEY}`;
+
+      fetch(url)
+        .then(res => res.json())
+        .then(data => {
+          const list = document.getElementById("asteroidList");
+          list.innerHTML = "";
+
+          const asteroids = data.near_earth_objects[today];
+
+          asteroids.forEach(item => {
+            const li = document.createElement("li");
+
+            const min = item.estimated_diameter.meters.estimated_diameter_min;
+            const max = item.estimated_diameter.meters.estimated_diameter_max;
+            const size = ((min + max) / 2).toFixed(1);
+
+            const approach = item.close_approach_data[0];
+            const distance = parseFloat(approach.miss_distance.kilometers).toFixed(0);
+            const speed = parseFloat(approach.relative_velocity.kilometers_per_hour).toFixed(0);
+
+            li.innerHTML = `
+              <strong>${item.name}</strong><br>
+              크기: ${size} m<br>
+              거리: ${distance} km<br>
+              속도: ${speed} km/h
+            `;
+
+            if (item.is_potentially_hazardous_asteroid) {
+              li.classList.add("hazard");
+            }
+
+            list.appendChild(li);
+          });
+        });
+    }
+
+    window.onload = () => {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("dateInput").value = today;
+
+      getAPOD();
+      getAsteroids();
+    }
+  </script>
+
+</body>
+</html>
